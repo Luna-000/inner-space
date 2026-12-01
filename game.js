@@ -1145,7 +1145,7 @@
       singing: "歌っている",
       window: "窓を見ている",
       blossom: "桜を見ている",
-      photos: "写真を見ている",
+      photos: "モニターを見ている",
       chair: "椅子にいる",
       eye: "目を見ている",
       crystals: "結晶を見ている",

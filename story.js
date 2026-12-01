@@ -22,7 +22,7 @@ window.STORY = {
       ]
     },
     photos: {
-      name: "写真",
+      name: "モニター",
       lines: [
         "Remember、Echoes、Forever。壁がそう書いてある。",
         "線でつながってる。順番は、なくていい。",

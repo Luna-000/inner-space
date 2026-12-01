@@ -1,6 +1,4 @@
 (() => {
-  const KEY = "inner-space-script-v2";
-
   const POSE_SRC = {
     standing: "art/chibi/stand.png?v=5",
     walking: "art/chibi/walk/walk-0.png?v=5",
@@ -245,9 +243,6 @@
   const aboutEl = dialogue.querySelector(".about");
   const lineEl = dialogue.querySelector(".line");
   const tapHint = dialogue.querySelector(".tap-hint");
-  const editor = document.getElementById("editor");
-  const fields = document.getElementById("editor-fields");
-  const statusEl = document.getElementById("editor-status");
 
   const centers = {};
   const cursors = Object.create(null);
@@ -326,6 +321,58 @@
     closeDialogue();
   });
   document.getElementById("frame").addEventListener("contextmenu", (event) => event.preventDefault());
+  const SEEN_KEY = "inner-space-seen-v1";
+  let seenLines = [];
+  try {
+    const stored = JSON.parse(localStorage.getItem(SEEN_KEY) || "[]");
+    if (Array.isArray(stored)) seenLines = stored;
+  } catch (err) {
+    seenLines = [];
+  }
+
+  function rememberLine(about, text) {
+    const line = (text || "").trim();
+    if (!line || line === "……") return;
+    const label = (about || "").trim();
+    const id = `${label}\n${line}`;
+    if (seenLines.some((item) => item && item.id === id)) return;
+    seenLines.unshift({ id, about: label, text: line });
+    localStorage.setItem(SEEN_KEY, JSON.stringify(seenLines));
+  }
+
+  function renderSeen() {
+    const list = document.getElementById("seen-list");
+    list.replaceChildren();
+    if (!seenLines.length) {
+      const empty = document.createElement("p");
+      empty.className = "seen-empty";
+      empty.textContent = "この端末で読んだことばが、ここに残ります。";
+      list.append(empty);
+      return;
+    }
+    seenLines.forEach((item) => {
+      const card = document.createElement("article");
+      card.className = "seen-card";
+      const body = document.createElement("p");
+      body.className = "seen-text";
+      body.textContent = item.text;
+      card.append(body);
+      list.append(card);
+    });
+  }
+
+  function showGallery(words) {
+    const pictures = document.getElementById("art-tab-pictures");
+    const wordsTab = document.getElementById("art-tab-words");
+    const list = document.getElementById("seen-list");
+    pictures.setAttribute("aria-pressed", words ? "false" : "true");
+    wordsTab.setAttribute("aria-pressed", words ? "true" : "false");
+    artGrid.hidden = words;
+    list.hidden = !words;
+    if (words) renderSeen();
+    artGallery.hidden = false;
+  }
+
   const artGallery = document.getElementById("art-gallery");
   const artGrid = document.getElementById("art-grid");
   [
@@ -352,22 +399,20 @@
     artGrid.append(figure);
   });
   document.getElementById("art-btn").addEventListener("click", () => {
-    artGallery.hidden = false;
+    showGallery(false);
+  });
+  document.getElementById("art-tab-pictures").addEventListener("click", () => {
+    showGallery(false);
+  });
+  document.getElementById("art-tab-words").addEventListener("click", () => {
+    showGallery(true);
   });
   document.getElementById("art-close").addEventListener("click", () => {
     artGallery.hidden = true;
   });
 
-  document.getElementById("edit-btn").addEventListener("click", openEditor);
-  document.getElementById("editor-save").addEventListener("click", saveEditor);
-  document.getElementById("editor-close").addEventListener("click", closeEditor);
-  document.getElementById("editor-export").addEventListener("click", exportScript);
-  document.getElementById("editor-reset").addEventListener("click", resetScript);
-  document.getElementById("editor-import").addEventListener("change", importScript);
   document.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape") return;
-    if (!editor.hidden) closeEditor();
-    else closeDialogue();
+    if (event.key === "Escape") closeDialogue();
   });
 
   showRoom(ROOMS.gallery);
@@ -383,62 +428,12 @@
   }
 
   function loadScript() {
-    const base = clone(window.STORY);
-    let saved = null;
     try {
-      saved = JSON.parse(localStorage.getItem(KEY) || "null");
+      localStorage.removeItem("inner-space-script-v2");
     } catch (error) {
-      saved = null;
+      /* 端末に残っていた設定は、作品の文章に使わない。 */
     }
-    if (!saved || typeof saved !== "object") return base;
-    applySaved(base, saved);
-    return base;
-  }
-
-  function applySaved(base, saved) {
-    if (typeof saved.selfName === "string" && saved.selfName.trim()) base.selfName = saved.selfName.trim();
-    if (typeof saved.characterName === "string" && saved.characterName.trim()) {
-      base.characterName = saved.characterName.trim();
-    }
-    if (typeof saved.autoSpeech === "boolean") base.autoSpeech = saved.autoSpeech;
-    if (saved.items) {
-      Object.keys(base.items).forEach((id) => {
-        if (Array.isArray(saved.items[id])) base.items[id].lines = cleanLines(saved.items[id]);
-      });
-    }
-    if (saved.watching) {
-      Object.keys(base.watching).forEach((id) => {
-        if (Array.isArray(saved.watching[id])) base.watching[id] = cleanLines(saved.watching[id]);
-      });
-    }
-    if (saved.touched) {
-      Object.keys(base.touched).forEach((id) => {
-        if (Array.isArray(saved.touched[id])) base.touched[id] = cleanLines(saved.touched[id]);
-      });
-    }
-  }
-
-  function serialize(source) {
-    const items = {};
-    const watching = {};
-    const touched = {};
-    Object.keys(source.items).forEach((id) => {
-      items[id] = source.items[id].lines.slice();
-    });
-    Object.keys(source.watching).forEach((id) => {
-      watching[id] = source.watching[id].slice();
-    });
-    Object.keys(source.touched).forEach((id) => {
-      touched[id] = source.touched[id].slice();
-    });
-    return {
-      selfName: source.selfName,
-      characterName: source.characterName,
-      autoSpeech: source.autoSpeech !== false,
-      items,
-      watching,
-      touched
-    };
+    return clone(window.STORY);
   }
 
   function applyScriptLabels() {
@@ -913,7 +908,7 @@
   async function life() {
     await sleep(900, moveToken);
     while (true) {
-      await waitWhile(() => held || !editor.hidden);
+      await waitWhile(() => held);
       const token = moveToken;
       const beats = pending ? [pending] : pickBehavior();
       pending = null;
@@ -926,12 +921,13 @@
     }
   }
 
-  function showDialogue({ speaker, about, text, mode, topic }) {
-    speakerEl.textContent = speaker || "";
-    aboutEl.textContent = about ? `  ·  ${about}` : "";
-    whoEl.hidden = !speaker && !about;
+  function showDialogue({ about, text, mode, topic }) {
+    speakerEl.textContent = "";
+    aboutEl.textContent = "";
+    whoEl.hidden = true;
     lineEl.textContent = text || "……";
     tapHint.textContent = mode === "auto" || topic === "character" ? "タップで次へ" : "タップで閉じる";
+    rememberLine(about, text);
     dialogueMode = mode;
     dialogueTopic = topic;
     dialogue.classList.add("open");
@@ -1025,7 +1021,6 @@
     if (id === "piano") playPiano();
     if (dialogueMode === "manual" && dialogueTopic === id) {
       showDialogue({
-        speaker: script.selfName,
         about: item.name,
         text: cycle(`item:${id}`, item.lines),
         mode: "manual",
@@ -1040,7 +1035,6 @@
     cutMovement();
     pending = room.approach[id] || { x: pos.x, y: pos.y, pose: "looking", look: id };
     showDialogue({
-      speaker: script.selfName,
       about: item.name,
       text: cycle(`item:${id}`, item.lines),
       mode: "manual",
@@ -1074,180 +1068,4 @@
     });
   }
 
-  function field(label, name, value, multiline) {
-    const wrap = document.createElement("label");
-    wrap.className = "field";
-    const title = document.createElement("span");
-    title.textContent = label;
-    const input = document.createElement(multiline ? "textarea" : "input");
-    input.name = name;
-    if (multiline) input.value = value;
-    else input.value = value;
-    input.autocomplete = "off";
-    input.autocapitalize = "off";
-    input.spellcheck = false;
-    wrap.append(title, input);
-    return wrap;
-  }
-
-  function openEditor() {
-    held = true;
-    holdGen += 1;
-    cutMovement();
-    hideDialogue();
-    statusEl.textContent = "";
-    fields.replaceChildren();
-
-    const check = document.createElement("label");
-    check.className = "check";
-    const box = document.createElement("input");
-    box.type = "checkbox";
-    box.name = "autoSpeech";
-    box.checked = script.autoSpeech !== false;
-    const checkText = document.createElement("span");
-    checkText.textContent = "姿が動いているあいだも、独白を出す";
-    check.append(box, checkText);
-    fields.append(check);
-
-    fields.append(field("ものを触れたときの名前", "selfName", script.selfName, false));
-
-    const itemTitle = document.createElement("h2");
-    itemTitle.textContent = "ものに触れたとき";
-    fields.append(itemTitle);
-    Object.keys(script.items).forEach((id) => {
-      const item = script.items[id];
-      fields.append(field(item.name, `item:${id}`, item.lines.join("\n"), true));
-    });
-
-    const watchTitle = document.createElement("h2");
-    watchTitle.textContent = "姿を見ているとき";
-    fields.append(watchTitle);
-    const watchLabels = {
-      sitting: "座っている",
-      looking: "何かを見ている",
-      sleeping: "寝ている",
-      spinning: "回っている",
-      singing: "歌っている",
-      window: "窓を見ている",
-      blossom: "桜を見ている",
-      photos: "写真を見ている",
-      chair: "椅子にいる",
-      eye: "目を見ている",
-      crystals: "結晶を見ている",
-      hearth: "暖炉を見ている",
-      tree: "白い木を見ている",
-      piano: "ピアノのそばにいる",
-      bottles: "瓶を見ている",
-      sky: "天窓を見ている",
-      bed: "ベッドを見ている",
-      stairs: "階段を見ている",
-      doors: "扉を見ている",
-      clock: "時計を見ている",
-      books: "本棚を見ている",
-      sofa: "ソファにいる",
-      flowers: "花を見ている",
-      moon: "月を見ている",
-      lamp: "ランプを見ている",
-      counter: "カウンターを見ている",
-      pendant: "灯りを見ている"
-    };
-    Object.keys(script.watching).forEach((id) => {
-      fields.append(field(watchLabels[id] || id, `watch:${id}`, script.watching[id].join("\n"), true));
-    });
-
-    const touchTitle = document.createElement("h2");
-    touchTitle.textContent = "姿に触れたとき";
-    fields.append(touchTitle);
-    const touchLabels = {
-      walking: "歩いていた",
-      sitting: "座っていた",
-      standing: "立っていた",
-      looking: "何かを見ていた",
-      sleeping: "寝ていた",
-      spinning: "回っていた",
-      singing: "歌っていた",
-      surprise: "びっくりした",
-      question: "？",
-      shy: "照れている",
-      happy: "喜んでいる",
-      pet: "撫でられている"
-    };
-    Object.keys(script.touched).forEach((id) => {
-      fields.append(field(touchLabels[id] || id, `touch:${id}`, script.touched[id].join("\n"), true));
-    });
-
-    editor.hidden = false;
-    fields.querySelector("input, textarea").focus();
-  }
-
-  function readEditor() {
-    const next = clone(script);
-    const box = fields.querySelector('input[name="autoSpeech"]');
-    next.autoSpeech = Boolean(box && box.checked);
-    next.selfName = fields.querySelector('input[name="selfName"]').value.trim() || next.selfName;
-    fields.querySelectorAll("textarea").forEach((area) => {
-      const [kind, id] = area.name.split(":");
-      const lines = cleanLines(area.value.split("\n"));
-      if (kind === "item" && next.items[id]) next.items[id].lines = lines;
-      if (kind === "watch" && next.watching[id]) next.watching[id] = lines;
-      if (kind === "touch" && next.touched[id]) next.touched[id] = lines;
-    });
-    return next;
-  }
-
-  function saveEditor() {
-    script = readEditor();
-    localStorage.setItem(KEY, JSON.stringify(serialize(script)));
-    applyScriptLabels();
-    closeEditor();
-  }
-
-  function closeEditor() {
-    editor.hidden = true;
-    held = false;
-    silenced = false;
-  }
-
-  function exportScript() {
-    const data = serialize(readEditor());
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(blob);
-    link.download = "inner-words.json";
-    link.click();
-    URL.revokeObjectURL(link.href);
-    statusEl.textContent = "書き出しました。";
-  }
-
-  function resetScript() {
-    const ok = window.confirm("書きかえたことばを消して、はじめのことばに戻します。");
-    if (!ok) return;
-    localStorage.removeItem(KEY);
-    script = clone(window.STORY);
-    applyScriptLabels();
-    openEditor();
-    statusEl.textContent = "はじめのことばに戻しました。保存してはじめるで部屋に戻ります。";
-  }
-
-  function importScript(event) {
-    const file = event.target.files && event.target.files[0];
-    event.target.value = "";
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        const saved = JSON.parse(String(reader.result));
-        const next = clone(window.STORY);
-        applySaved(next, saved);
-        script = next;
-        localStorage.setItem(KEY, JSON.stringify(serialize(script)));
-        applyScriptLabels();
-        openEditor();
-        statusEl.textContent = "読み込みました。";
-      } catch (error) {
-        statusEl.textContent = "このファイルは読み込めませんでした。";
-      }
-    };
-    reader.readAsText(file);
-  }
 })();

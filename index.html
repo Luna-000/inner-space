@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon-180.png">
   <link rel="apple-touch-icon" href="icon-180.png">
-  <link rel="stylesheet" href="styles.css?v=37">
+  <link rel="stylesheet" href="styles.css?v=38">
 </head>
 <body>
   <div id="frame">
@@ -49,8 +49,21 @@
     <div id="seen-list" hidden></div>
   </div>
 
+  <div id="editor" hidden>
+    <div class="editor-scroll">
+      <h1>ことば</h1>
+      <p class="editor-note" id="editor-note">作品の文章です。一行が、一回分の独白です。保存すると、どの端末でもこの文章になります。</p>
+      <p class="editor-status" id="editor-status"></p>
+      <div id="editor-fields"></div>
+    </div>
+    <div class="editor-bar">
+      <button id="editor-save" type="button">作品に残す</button>
+      <button id="editor-close" type="button">閉じる</button>
+    </div>
+  </div>
+
   <audio id="piano-music" src="audio/piano.mp3?v=1" preload="none"></audio>
   <script src="story.js?v=32"></script>
-  <script src="game.js?v=60"></script>
+  <script src="game.js?v=61"></script>
 </body>
 </html>

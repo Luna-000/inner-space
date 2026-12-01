@@ -243,6 +243,10 @@
   const aboutEl = dialogue.querySelector(".about");
   const lineEl = dialogue.querySelector(".line");
   const tapHint = dialogue.querySelector(".tap-hint");
+  const editor = document.getElementById("editor");
+  const fields = document.getElementById("editor-fields");
+  const statusEl = document.getElementById("editor-status");
+  const noteEl = document.getElementById("editor-note");
 
   const centers = {};
   const cursors = Object.create(null);
@@ -398,7 +402,26 @@
     figure.append(img, caption);
     artGrid.append(figure);
   });
-  document.getElementById("art-btn").addEventListener("click", () => {
+  const artBtn = document.getElementById("art-btn");
+  let artHold = 0;
+  let artHoldOpen = false;
+  artBtn.addEventListener("pointerdown", () => {
+    artHoldOpen = false;
+    window.clearTimeout(artHold);
+    artHold = window.setTimeout(() => {
+      artHoldOpen = true;
+      openEditor();
+    }, 650);
+  });
+  const cancelArtHold = () => window.clearTimeout(artHold);
+  artBtn.addEventListener("pointerup", cancelArtHold);
+  artBtn.addEventListener("pointerleave", cancelArtHold);
+  artBtn.addEventListener("pointercancel", cancelArtHold);
+  artBtn.addEventListener("click", () => {
+    if (artHoldOpen) {
+      artHoldOpen = false;
+      return;
+    }
     showGallery(false);
   });
   document.getElementById("art-tab-pictures").addEventListener("click", () => {
@@ -411,11 +434,16 @@
     artGallery.hidden = true;
   });
 
+  document.getElementById("editor-save").addEventListener("click", saveAuthor);
+  document.getElementById("editor-close").addEventListener("click", closeEditor);
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") closeDialogue();
+    if (event.key !== "Escape") return;
+    if (!editor.hidden) closeEditor();
+    else closeDialogue();
   });
 
   showRoom(ROOMS.gallery);
+  if (location.hash === "#edit") openEditor();
   life();
 
   function clone(value) {
@@ -908,7 +936,7 @@
   async function life() {
     await sleep(900, moveToken);
     while (true) {
-      await waitWhile(() => held);
+      await waitWhile(() => held || !editor.hidden);
       const token = moveToken;
       const beats = pending ? [pending] : pickBehavior();
       pending = null;
@@ -1066,6 +1094,143 @@
       mode: "manual",
       topic: "character"
     });
+  }
+
+  function field(label, name, value) {
+    const wrap = document.createElement("label");
+    wrap.className = "field";
+    const title = document.createElement("span");
+    title.textContent = label;
+    const input = document.createElement("textarea");
+    input.name = name;
+    input.value = value;
+    input.autocomplete = "off";
+    input.autocapitalize = "off";
+    input.spellcheck = false;
+    wrap.append(title, input);
+    return wrap;
+  }
+
+  function section(title) {
+    const heading = document.createElement("h2");
+    heading.textContent = title;
+    fields.append(heading);
+  }
+
+  function openEditor() {
+    held = true;
+    holdGen += 1;
+    cutMovement();
+    hideDialogue();
+    artGallery.hidden = true;
+    const onComputer = location.hostname === "localhost" || location.hostname === "127.0.0.1";
+    noteEl.textContent = onComputer
+      ? "作品の文章です。一行が、一回分の独白です。保存すると、どの端末でもこの文章になります。"
+      : "作品の文章です。一行が、一回分の独白です。このアドレスでは下書きまでです。パソコンで開いて保存すると、全員の文章になります。";
+    statusEl.textContent = "";
+    fields.replaceChildren();
+
+    section("ものに触れたとき");
+    Object.keys(script.items).forEach((id) => {
+      const item = script.items[id];
+      fields.append(field(item.name, `item:${id}`, item.lines.join("\n")));
+    });
+
+    section("姿を見ているとき");
+    const watchLabels = {
+      sitting: "座っている",
+      looking: "何かを見ている",
+      sleeping: "寝ている",
+      spinning: "回っている",
+      singing: "歌っている",
+      window: "窓を見ている",
+      blossom: "桜を見ている",
+      photos: "写真を見ている",
+      chair: "椅子にいる",
+      eye: "目を見ている",
+      crystals: "結晶を見ている",
+      hearth: "暖炉を見ている",
+      tree: "白い木を見ている",
+      piano: "ピアノのそばにいる",
+      bottles: "瓶を見ている",
+      sky: "天窓を見ている",
+      bed: "ベッドを見ている",
+      stairs: "階段を見ている",
+      doors: "扉を見ている",
+      clock: "時計を見ている",
+      books: "本棚を見ている",
+      sofa: "ソファにいる",
+      flowers: "花を見ている",
+      moon: "月を見ている",
+      lamp: "ランプを見ている",
+      counter: "カウンターを見ている",
+      pendant: "灯りを見ている"
+    };
+    Object.keys(script.watching).forEach((id) => {
+      fields.append(field(watchLabels[id] || id, `watch:${id}`, script.watching[id].join("\n")));
+    });
+
+    section("姿に触れたとき");
+    const touchLabels = {
+      walking: "歩いていた",
+      sitting: "座っていた",
+      standing: "立っていた",
+      looking: "何かを見ていた",
+      sleeping: "寝ていた",
+      spinning: "回っていた",
+      singing: "歌っていた",
+      surprise: "びっくりした",
+      question: "？",
+      shy: "照れている",
+      happy: "喜んでいる",
+      pet: "撫でられている"
+    };
+    Object.keys(script.touched).forEach((id) => {
+      fields.append(field(touchLabels[id] || id, `touch:${id}`, script.touched[id].join("\n")));
+    });
+
+    editor.hidden = false;
+    const first = fields.querySelector("textarea");
+    if (first) first.focus();
+  }
+
+  function readEditor() {
+    const next = clone(script);
+    fields.querySelectorAll("textarea").forEach((area) => {
+      const [kind, id] = area.name.split(":");
+      const lines = cleanLines(area.value.split("\n"));
+      if (kind === "item" && next.items[id]) next.items[id].lines = lines;
+      if (kind === "watch" && next.watching[id]) next.watching[id] = lines;
+      if (kind === "touch" && next.touched[id]) next.touched[id] = lines;
+    });
+    return next;
+  }
+
+  async function saveAuthor() {
+    const next = readEditor();
+    statusEl.textContent = "作品に残しています。";
+    try {
+      const response = await fetch("/author-save", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(next)
+      });
+      const data = await response.json();
+      if (!response.ok || !data.ok) throw new Error(data.error || "save failed");
+      script = next;
+      applyScriptLabels();
+      statusEl.textContent = data.unchanged
+        ? "文章は、今の作品のままです。"
+        : "作品に残しました。公開アドレスにも出しています。反映まで、少しかかります。";
+    } catch (error) {
+      statusEl.textContent = "ここからは作品を更新できません。パソコンで開いて保存すると、全員の文章になります。";
+    }
+  }
+
+  function closeEditor() {
+    editor.hidden = true;
+    held = false;
+    silenced = false;
   }
 
 })();

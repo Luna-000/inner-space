@@ -524,6 +524,94 @@ button, textarea, input {
   color: var(--muted);
 }
 
+#editor[hidden] { display: none; }
+
+#editor {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: #f6f3f8;
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+}
+
+.editor-scroll {
+  flex: 1;
+  overflow: auto;
+  padding: calc(22px + env(safe-area-inset-top)) 18px 24px;
+}
+
+.editor-scroll h1 {
+  margin: 0 0 8px;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+}
+
+.editor-note, .editor-status {
+  margin: 0 0 18px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.editor-status { min-height: 1.2em; color: var(--warm); }
+
+.field { margin: 0 0 16px; }
+
+.field span {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  color: var(--warm);
+}
+
+.field textarea {
+  width: 100%;
+  min-height: 7.2em;
+  resize: vertical;
+  border: 1px solid var(--line);
+  background: #fff;
+  border-radius: 12px;
+  padding: 12px;
+  font-size: 16px;
+  line-height: 1.7;
+  font-family: "Yu Mincho", "YuMincho", "Hiragino Mincho ProN", serif;
+}
+
+.editor-scroll h2 {
+  margin: 26px 0 12px;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+}
+
+.editor-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 14px calc(12px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+  background: #fff;
+}
+
+.editor-bar button {
+  border: 1px solid var(--line);
+  background: #efeaf3;
+  color: #2c2636;
+  border-radius: 999px;
+  padding: 12px 14px;
+  font-size: 14px;
+}
+
+#editor-save {
+  background: #2c2636;
+  color: #f6f3f8;
+  border-color: transparent;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .glint, .mote, .glow-pulse, .flame, .breathe,
   #actor.walking #bob, #actor.walking .leg, #actor.walking .arm,
